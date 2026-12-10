@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hava Durumu Haritası</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+#map{width:100vw;height:100vh;}
+.info{position:absolute;top:20px;left:20px;z-index:999;background:rgba(0,0,0,0.7);color:white;padding:16px;border-radius:12px;font-family:sans-serif;}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="info">
+<h3>📍 Batman</h3>
+<p id="temp">🌡️ Sıcaklık: -- °C</p>
+<p id="desc">☁️ Hava Durumu: --</p>
+<p id="stat">Yükleniyor...</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let map = L.map('map').setView([37.88, 41.12], 10);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+function getTurkish(c){
+  if(c===0) return "Güneşli ☀️";
+  if(c<=3) return "Parçalı Bulutlu ⛅";
+  if(c<=48) return "Sisli 🌫️";
+  if(c<=57) return "Çiseleme 🌧️";
+  if(c<=67) return "Yağmur 🌧️";
+  if(c<=77) return "Kar ❄️";
+  if(c<=82) return "Sağanak Yağmur 🌦️";
+  if(c<=86) return "Kar Sağanağı ❄️";
+  if(c>=95) return "Fırtına ⛈️";
+  return "Bilinmiyor ❓";
+}
+
+fetch("https://api.open-meteo.com/v1/forecast?latitude=37.88&longitude=41.12&current=temperature_2m,weather_code&timezone=auto")
+.then(r=>r.json())
+.then(d=>{
+  document.getElementById("temp").textContent = "🌡️ Sıcaklık: " + d.current.temperature_2m + " °C";
+  document.getElementById("desc").textContent = "☁️ " + getTurkish(d.current.weather_code);
+  document.getElementById("stat").textContent = "✅ Bağlantı başarılı";
+})
+.catch(e=>{
+  document.getElementById("stat").textContent = "❌ Hata: " + e.message;
+});
+</script>
+</body>
+</html>

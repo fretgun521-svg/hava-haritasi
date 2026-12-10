@@ -10,12 +10,10 @@
 html,body{height:100%;font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Roboto, sans-serif;overflow:hidden;}
 #map{width:100vw;height:100vh;z-index:1;position:absolute;top:0;left:0;}
 
-/* 🍎 Arama Çubuğu */
 .search-bar{position:absolute;top:14px;left:16px;right:16px;z-index:1000;display:flex;gap:10px;}
 .search-input{flex:1;padding:14px 18px;border:none;border-radius:14px;font-size:17px;outline:none;background:rgba(255,255,255,0.82);box-shadow:0 2px 10px rgba(0,0,0,0.06);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);}
 .search-btn{width:48px;height:48px;border:none;border-radius:14px;background:rgba(255,255,255,0.82);color:#007AFF;font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.06);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);}
 
-/* 🍎 Sürüklenebilir Alt Kart (Apple Sheet) */
 .bottom-sheet{position:absolute;bottom:0;left:0;right:0;z-index:999;background:rgba(255,255,255,0.72);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-radius:28px 28px 0 0;box-shadow:0 -1px 0 rgba(0,0,0,0.04);transition:transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);touch-action:none;}
 .drag-handle{width:36px;height:5px;background:#d1d1d6;border-radius:3px;margin:12px auto;}
 .sheet-content{padding:0 22px 42px;}
@@ -46,8 +44,8 @@ html,body{height:100%;font-family:-apple-system, BlinkMacSystemFont, "SF Pro Dis
 <div class="bottom-sheet" id="sheet">
   <div class="drag-handle"></div>
   <div class="sheet-content">
-    <div class="location-name" id="locName">Batman</div>
-    <div class="location-type" id="locType">Şehir</div>
+    <div class="location-name" id="locName">Konum alınıyor...</div>
+    <div class="location-type" id="locType"></div>
     
     <div class="temp-section">
       <div>
@@ -79,6 +77,7 @@ html,body{height:100%;font-family:-apple-system, BlinkMacSystemFont, "SF Pro Dis
 let map, marker;
 const sheet = document.getElementById('sheet');
 let sheetState = 'min';
+let watchId = null; // Sürekli konum takibi için
 
 sheet.addEventListener('touchend', ()=>{
   if(sheetState === 'min'){
@@ -108,17 +107,28 @@ function getWeather(code){
   return {icon:'❓',text:'Bilinmiyor'};
 }
 
+// ✅ En ince detaya kadar konum adı al
 async function getLocName(lat,lon){
   try{
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=tr`);
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=tr&zoom=18&addressdetails=1`);
     const d = await r.json();
     const a = d.address||{};
-    if(a.neighbourhood) return {name:a.neighbourhood,type:'Mahalle'};
-    if(a.district) return {name:a.district,type:'İlçe'};
-    if(a.city) return {name:a.city,type:'Şehir'};
-    return {name:a.state||'Bilinmiyor',type:''};
-  }catch{
-    return {name:`${lat.toFixed(2)}, ${lon.toFixed(2)}`,type:''};
+    
+    // ✅ En küçük birimden başla
+    if(a.neighbourhood) return {name:a.neighbourhood,type:'🏘️ Mahalle'};
+    if(a.suburb) return {name:a.suburb,type:'📍 Semt'};
+    if(a.village) return {name:a.village,type:'🏡 Köy'};
+    if(a.hamlet) return {name:a.hamlet,type:'🏡 Mezra'};
+    if(a.district) return {name:a.district,type:'🏙️ İlçe'};
+    if(a.town) return {name:a.town,type:'🏙️ İlçe'};
+    if(a.city) return {name:a.city,type:'🏙️ Şehir'};
+    if(a.state) return {name:a.state,type:'🌍 Bölge'};
+    if(d.name) return {name:d.name,type:'📍 Yer'};
+    
+    return {name:`${lat.toFixed(4)}, ${lon.toFixed(4)}`,type:'📍 Konum'};
+  }catch(err){
+    console.log('Konum adı hatası:', err);
+    return {name:`${lat.toFixed(4)}, ${lon.toFixed(4)}`,type:'📍 Konum'};
   }
 }
 
@@ -139,12 +149,11 @@ async function fetchWeather(lat,lon,info=null){
     document.getElementById('wind').textContent = Math.round(d.current.wind_speed_10m)+' km/s';
     
     if(map){
-      map.setView([lat,lon],11);
       if(marker) map.removeLayer(marker);
       marker = L.marker([lat,lon]).addTo(map).bindPopup(loc.name);
     }
   }catch(e){
-    console.log('Hata:',e);
+    console.log('Veri hatası:',e);
   }
 }
 
@@ -159,13 +168,21 @@ async function search(){
       const lon = parseFloat(d[0].lon);
       const info = await getLocName(lat,lon);
       fetchWeather(lat,lon,info);
-      map.setView([lat,lon],11);
+      map.setView([lat,lon],14);
       document.getElementById('searchInput').value = '';
+    }else{
+      alert('Konum bulunamadı!');
     }
   }catch(e){console.log('Arama hatası:',e);}
 }
 
+// ✅ Harita merkezinde gezinirken adı güncelle
+let lastUpdateTime = 0;
 function onMapMove(){
+  const now = Date.now();
+  if(now - lastUpdateTime < 1000) return; // Çok sık istek önle
+  lastUpdateTime = now;
+  
   const c = map.getCenter();
   getLocName(c.lat,c.lon).then(info=>{
     document.getElementById('locName').textContent = info.name;
@@ -174,21 +191,46 @@ function onMapMove(){
 }
 
 function init(){
-  map = L.map('map',{zoomControl:false}).setView([37.88,41.12],11);
+  map = L.map('map',{zoomControl:false}).setView([37.88,41.12],13);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:''}).addTo(map);
   
-  map.on('moveend',onMapMove);
-  
-  fetchWeather(37.88,41.12,{name:'Batman',type:'Şehir'});
+  map.on('moveend', onMapMove);
   
   document.getElementById('searchBtn').onclick = search;
   document.getElementById('searchInput').addEventListener('keypress',e=>e.key==='Enter'&&search());
   
+  // ✅ SÜREKLİ KONUM TAKİBİ — HAREKET ETTİKÇE GÜNCELLESİN
   if(navigator.geolocation){
-    navigator.geolocation.getCurrentPosition(p=>{
-      fetchWeather(p.coords.latitude,p.coords.longitude);
-      map.setView([p.coords.latitude,p.coords.longitude],12);
-    });
+    navigator.geolocation.getCurrentPosition(
+      async (pos)=>{
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        map.setView([lat,lon],15);
+        const info = await getLocName(lat,lon);
+        fetchWeather(lat,lon,info);
+        
+        // ✅ Sürekli takip başlat — gittikçe adı güncellensin
+        watchId = navigator.geolocation.watchPosition(
+          async (newPos)=>{
+            const newLat = newPos.coords.latitude;
+            const newLon = newPos.coords.longitude;
+            const newInfo = await getLocName(newLat, newLon);
+            document.getElementById('locName').textContent = newInfo.name;
+            document.getElementById('locType').textContent = newInfo.type;
+            fetchWeather(newLat, newLon, newInfo);
+          },
+          (err)=> console.log('Konum takibi hatası:', err),
+          {enableHighAccuracy: true, maximumAge: 10000, timeout: 5000}
+        );
+      },
+      (err)=>{
+        console.log('İlk konum alınamadı:', err);
+        fetchWeather(37.88,41.12,{name:'Batman',type:'🏙️ Şehir'});
+      },
+      {enableHighAccuracy: true}
+    );
+  }else{
+    fetchWeather(37.88,41.12,{name:'Batman',type:'🏙️ Şehir'});
   }
 }
 

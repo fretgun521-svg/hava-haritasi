@@ -17,7 +17,7 @@ body.gece{background:#000;}
 
 .bottom-sheet{position:absolute;bottom:0;left:0;right:0;z-index:999;background:rgba(255,255,255,0.72);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-radius:28px 28px 0 0;box-shadow:0 -1px 0 rgba(0,0,0,0.04);transition:transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);touch-action:none;max-height:85vh;overflow-y:auto;}
 body.gece .bottom-sheet{background:rgba(30,30,40,0.75);}
-.drag-handle{width:36px;height:5px;background:#d1d1d6;border-radius:3px;margin:12px auto;}
+.drag-handle{width:36px;height:5px;background:#d1d1d6;border-radius:3px;margin:12px auto;cursor:pointer;}
 .sheet-content{padding:0 22px 42px;}
 
 .location-row{display:flex;justify-content:space-between;align-items:center;}
@@ -65,7 +65,7 @@ body.gece .stat-value{color:#fff;}
 <div id="map"></div>
 
 <div class="bottom-sheet" id="sheet">
-  <div class="drag-handle"></div>
+  <div class="drag-handle" id="dragHandle"></div>
   <div class="sheet-content">
     <div class="alert-box" id="alertBox">⚠️ Hava Uyarısı!</div>
     
@@ -134,10 +134,12 @@ body.gece .stat-value{color:#fff;}
 <script>
 let map, marker;
 const sheet = document.getElementById('sheet');
+const dragHandle = document.getElementById('dragHandle');
 let sheetState = 'min';
 let watchId = null;
 
-sheet.addEventListener('touchend', ()=>{
+// ✅ SADECE SÜRÜKLEME TUTAĞINA TIKLANINCA ÇALIŞACAK!
+dragHandle.addEventListener('touchend', ()=>{
   if(sheetState === 'min'){
     sheet.style.transform = 'translateY(-500px)';
     sheetState = 'mid';
@@ -339,8 +341,3 @@ function init(){
     fetchWeather(37.88,41.12,{name:'Batman',type:'🏙️ Şehir'});
   }
 }
-
-init();
-</script>
-</body>
-</html>
